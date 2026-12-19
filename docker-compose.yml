@@ -1,0 +1,115 @@
+
+name: cityflow-bigdata
+
+services:
+  namenode:
+    image: apache/hadoop:3.4.3
+    container_name: cityflow-namenode
+    hostname: namenode
+    user: root
+    mem_limit: 768m
+    environment:
+      HADOOP_HEAPSIZE_MAX: "512"
+    command:
+      - bash
+      - -c
+      - |
+        mkdir -p /tmp/hadoop-data/namenode
+        chown -R hadoop:hadoop /tmp/hadoop-data/namenode
+        export HADOOP_HEAPSIZE_MAX=512
+        if [ ! -d /tmp/hadoop-data/namenode/current ]; then
+          su -p -s /bin/bash hadoop -c '/opt/hadoop/bin/hdfs namenode -format -force -nonInteractive'
+        fi
+        su -p -s /bin/bash hadoop -c '/opt/hadoop/bin/hdfs namenode'
+    ports:
+      - "9870:9870"
+      - "8020:8020"
+    volumes:
+      - ./hadoop/conf/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml:ro
+      - ./hadoop/conf/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml:ro
+      - cityflow-namenode-data:/tmp/hadoop-data
+      - ./dataset:/data:ro
+    networks:
+      - cityflow-net
+
+  datanode1:
+    image: apache/hadoop:3.4.3
+    container_name: cityflow-datanode1
+    hostname: datanode1
+    user: root
+    mem_limit: 512m
+    environment:
+      HADOOP_HEAPSIZE_MAX: "256"
+    command:
+      - bash
+      - -c
+      - |
+        mkdir -p /tmp/hadoop-data/datanode
+        chown -R hadoop:hadoop /tmp/hadoop-data/datanode
+        export HADOOP_HEAPSIZE_MAX=256
+        su -p -s /bin/bash hadoop -c '/opt/hadoop/bin/hdfs datanode'
+    depends_on:
+      - namenode
+    volumes:
+      - ./hadoop/conf/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml:ro
+      - ./hadoop/conf/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml:ro
+      - cityflow-datanode1-data:/tmp/hadoop-data
+    networks:
+      - cityflow-net
+
+  datanode2:
+    image: apache/hadoop:3.4.3
+    container_name: cityflow-datanode2
+    hostname: datanode2
+    user: root
+    mem_limit: 512m
+    environment:
+      HADOOP_HEAPSIZE_MAX: "256"
+    command:
+      - bash
+      - -c
+      - |
+        mkdir -p /tmp/hadoop-data/datanode
+        chown -R hadoop:hadoop /tmp/hadoop-data/datanode
+        export HADOOP_HEAPSIZE_MAX=256
+        su -p -s /bin/bash hadoop -c '/opt/hadoop/bin/hdfs datanode'
+    depends_on:
+      - namenode
+    volumes:
+      - ./hadoop/conf/core-site.xml:/opt/hadoop/etc/hadoop/core-site.xml:ro
+      - ./hadoop/conf/hdfs-site.xml:/opt/hadoop/etc/hadoop/hdfs-site.xml:ro
+      - cityflow-datanode2-data:/tmp/hadoop-data
+    networks:
+      - cityflow-net
+
+  spark:
+    image: apache/spark:3.5.6
+    container_name: cityflow-spark
+    hostname: cityflow-spark
+    mem_limit: 1400m
+    environment:
+      HADOOP_CONF_DIR: /opt/spark/conf/hadoop-conf
+    command:
+      - bash
+      - -lc
+      - tail -f /dev/null
+    depends_on:
+      - namenode
+      - datanode1
+      - datanode2
+    volumes:
+      - ./hadoop/conf:/opt/spark/conf/hadoop-conf:ro
+      - ./spark/app:/opt/app
+      - ./output:/opt/output
+    networks:
+      - cityflow-net
+
+volumes:
+  cityflow-namenode-data:
+  cityflow-datanode1-data:
+  cityflow-datanode2-data:
+
+networks:
+  cityflow-net:
+    name: cityflow-bigdata-net
+    driver: bridge
